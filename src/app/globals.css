@@ -3,8 +3,8 @@
   --foreground: #0f172a;
   --primary: #3b82f6;
   --primary-hover: #2563eb;
-  --card-bg: rgba(255, 255, 255, 0.7);
-  --card-border: rgba(255, 255, 255, 0.4);
+  --card-bg: rgba(255, 255, 255, 0.75);
+  --card-border: rgba(255, 255, 255, 0.6);
   --border: #e2e8f0;
   --text-muted: #64748b;
   --radius: 16px;
@@ -12,14 +12,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0f172a;
-    --foreground: #f8fafc;
+    --background: #09090b; /* Ultra-premium dark */
+    --foreground: #fafafa;
     --primary: #3b82f6;
     --primary-hover: #60a5fa;
-    --card-bg: rgba(30, 41, 59, 0.5);
-    --card-border: rgba(255, 255, 255, 0.1);
-    --border: #334155;
-    --text-muted: #94a3b8;
+    --card-bg: rgba(24, 24, 27, 0.65);
+    --card-border: rgba(255, 255, 255, 0.08);
+    --border: #27272a;
+    --text-muted: #a1a1aa;
   }
 }
 
@@ -31,6 +31,11 @@
 
 body {
   background-color: var(--background);
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.12) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.12) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.12) 0px, transparent 50%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   min-height: 100vh;
@@ -95,7 +100,7 @@ main {
 }
 
 h1 {
-  font-size: 2.5rem;
+  font-size: 1.75rem;
   font-weight: 700;
   margin-bottom: 0.5rem;
   letter-spacing: -0.025em;
@@ -103,6 +108,12 @@ h1 {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+@media (min-width: 768px) {
+  h1 {
+    font-size: 2.5rem;
+  }
 }
 
 p {
@@ -118,7 +129,7 @@ p {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
-  padding: 2.5rem;
+  padding: 1.25rem;
   box-shadow: 0 10px 40px -10px rgba(0,0,0,0.1);
   width: 100%;
   max-width: 100%;
@@ -126,6 +137,12 @@ p {
   flex-direction: column;
   gap: 1.5rem;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+@media (min-width: 768px) {
+  .glass-card {
+    padding: 2.5rem;
+  }
 }
 
 .glass-card:hover {
@@ -582,7 +599,7 @@ input[type="file"] {
 .email-input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15), 0 2px 4px rgba(0,0,0,0.05);
 }
 
 .email-textarea {
@@ -613,7 +630,7 @@ input[type="file"] {
 .email-textarea:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15), 0 2px 4px rgba(0,0,0,0.05);
 }
 
 .run-btn {
@@ -628,16 +645,19 @@ input[type="file"] {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .run-btn:hover {
   background: var(--primary-hover);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
 }
 
 .run-btn:active {
   transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* Previews */

@@ -29,6 +29,13 @@ export default function Home() {
   const [isSimModalOpen, setIsSimModalOpen] = useState(false);
   const [simCode, setSimCode] = useState('');
   const [simResult, setSimResult] = useState<{success: boolean, emails: any[], logs: string[], error?: string} | null>(null);
+  const [copiedBadge, setCopiedBadge] = useState<string | null>(null);
+
+  const handleCopyBadge = (col: string) => {
+    navigator.clipboard.writeText(`{{${col}}}`);
+    setCopiedBadge(col);
+    setTimeout(() => setCopiedBadge(null), 2000);
+  };
 
   const filteredData = useMemo(() => {
     if (!rowData || rowData.length === 0) return [];
@@ -589,11 +596,16 @@ export default function Home() {
               {columns.map((col, idx) => (
                 <li key={idx} className="column-item-container">
                   <div className="column-item">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0 }}>
+                    <div 
+                      style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0, cursor: 'pointer' }}
+                      onClick={() => handleCopyBadge(col)}
+                      title="Tap to copy variable"
+                    >
                       <div 
                         className="drag-handle" 
                         draggable 
                         onDragStart={(e) => {
+                          e.stopPropagation();
                           e.dataTransfer.setData('text/plain', `{{${col}}}`);
                         }}
                         title="Drag to insert into email"
@@ -601,7 +613,9 @@ export default function Home() {
                         <GripVertical size={16} />
                       </div>
                       <LayoutList className="column-icon" />
-                      <span className="column-name">{col}</span>
+                      <span className="column-name">
+                        {col} {copiedBadge === col && <span style={{ color: '#10b981', fontSize: '0.75rem', marginLeft: '0.25rem', fontWeight: 600 }}>(Copied!)</span>}
+                      </span>
                     </div>
                     
                     {!conditions[col] && editingCondition !== col && (
@@ -792,16 +806,16 @@ export default function Home() {
 
             <textarea
               className="email-textarea"
-              placeholder="Write your email template here...&#10;&#10;Drag columns from the list above to insert variables like {{Name}}."
+              placeholder="Write your email template here...&#10;&#10;Drag columns or tap them to insert variables like {{Name}}."
               value={emailTemplate}
               onChange={(e) => setEmailTemplate(e.target.value)}
             />
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-              <button className="run-btn" onClick={handleRunPreview}>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+              <button className="run-btn" style={{ flex: '1 1 auto' }} onClick={handleRunPreview}>
                 <Play size={16} /> Preview 5 Random Rows
               </button>
               
-              <button className="run-btn" style={{ background: '#10b981' }} onClick={() => setShowScript(!showScript)}>
+              <button className="run-btn" style={{ background: '#10b981', flex: '1 1 auto' }} onClick={() => setShowScript(!showScript)}>
                 <Code2 size={16} /> {showScript ? 'Hide Apps Script' : 'Generate Apps Script'}
               </button>
               
