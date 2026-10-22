@@ -18,7 +18,7 @@ Security fixes target the latest `main` branch. Older commits and customized for
 
 - Imported contact rows stay in browser memory in the unmodified app. Drafts are saved explicitly in local storage and can include personal text and Drive references.
 - Browser storage is not encrypted secret storage. Avoid saved private drafts in shared browser profiles.
-- Generated scripts can include private template text and sheet identifiers. Treat them as private when sharing logs or reports.
+- Generated scripts can include private template text and worksheet names. Treat them as private when sharing logs or reports.
 - Google Apps Script runs only when the user installs and executes the exported code in their own Google account. Review that code and Google's permission request before authorizing it.
 - Static hosting does not make every fork trustworthy. The person serving the JavaScript can modify its behavior. Host a reviewed copy if that is part of your threat model.
 - Never put credentials in the frontend, source repository, or `NEXT_PUBLIC_*` variables. There are no required app secrets.

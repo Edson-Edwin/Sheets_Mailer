@@ -5,7 +5,6 @@ export function blankDraft(): Draft {
     version: 1,
     campaignId: "",
     sheetName: "",
-    spreadsheetId: "",
     conditions: [],
     to: "",
     subject: "",
@@ -20,7 +19,6 @@ export function readDraft(serialized: string): Draft {
   const keys = [
     "campaignId",
     "sheetName",
-    "spreadsheetId",
     "to",
     "subject",
     "body",
@@ -57,12 +55,4 @@ export function readDraft(serialized: string): Draft {
     ...Object.fromEntries(keys.map((key) => [key, draft[key]])),
     conditions: draft.conditions,
   } as Draft;
-}
-export function spreadsheetId(value: string) {
-  const input = value.trim();
-  return (
-    input.match(
-      /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/,
-    )?.[1] || (/^[\w-]{20,}$/.test(input) ? input : "")
-  );
 }

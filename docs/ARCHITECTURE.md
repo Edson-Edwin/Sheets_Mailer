@@ -26,7 +26,7 @@ The frontend has no application API or hosted backend. Next.js creates static fi
 | `src/components/`                   | Source controls, composer, live preview, review, and export guide                             |
 | `src/lib/mail-engine.mjs`           | Shared normalization, filters, template rendering, recipient validation, and message planning |
 | `src/lib/apps-script.mjs`           | Generated-script assembly and resumable Google execution logic                                |
-| `src/lib/draft.ts`                  | Local draft format, validation, and sheet-link parsing                                        |
+| `src/lib/draft.ts`                  | Local draft format and validation                                                             |
 | `src/workers/spreadsheet.worker.ts` | SheetJS parsing away from the UI thread                                                       |
 | `src/hooks/use-spreadsheet.ts`      | Worker lifecycle, cancellation, timeout, worksheet selection, and stale-response protection   |
 | `scripts/build-worker.mjs`          | Builds the browser worker before development and production builds                            |
@@ -36,8 +36,8 @@ The frontend has no application API or hosted backend. Next.js creates static fi
 ## Data boundaries
 
 - Imported files and parsed rows live in browser memory. The app does not upload them or persist the rows.
-- **Save draft** writes templates, filters, destination, worksheet name, attachment references, and campaign ID to local storage under `autosheets-draft-v1`. Templates can contain personal information. Saving is explicit, and local storage is not a secure secret store.
-- The generated script contains campaign configuration, template content, column names, sheet ID, and a fingerprint of reviewed messages. Treat it as potentially private. It does not embed a Google password or API key.
+- **Save draft** writes templates, filters, worksheet name, attachment references, and campaign ID to local storage under `autosheets-draft-v1`. Templates can contain personal information. Saving is explicit, and local storage is not a secure secret store.
+- The generated script contains campaign configuration, template content, column names, worksheet name, and a fingerprint of reviewed messages. Treat it as potentially private. It does not embed a Google password or API key.
 - Google receives data when the user separately imports a spreadsheet there or runs the script. The send log records recipients, fingerprints, campaign IDs, timestamps, and status in that Google Sheet.
 - There is no app analytics or external font fetch. A hosting provider can still log ordinary HTTP requests. A modified fork can change these behaviors; evaluate the copy you run.
 
@@ -47,7 +47,7 @@ The importer uses displayed spreadsheet strings. The Google runtime uses `getDis
 
 The engine is shared between browser review and script generation. User text is rendered as plain text, and script configuration is serialized as JSON. Literal `${...}`, HTML, quotes, and backslashes remain data. The browser never evaluates generated or pasted code.
 
-The Google runtime validates the exact spreadsheet ID, worksheet, headers, and messages. A successful dry run is required before sending. It uses a document lock, checks quota, limits batches to 50 messages, and pauses after four minutes. No automatic triggers are created.
+The Google runtime uses the spreadsheet bound to the script via `SpreadsheetApp.getActiveSpreadsheet()` and validates the worksheet name, headers, and reviewed messages. No sheet URL or ID is needed for a new export. It fails with setup instructions if no spreadsheet is bound. Legacy configurations with an explicit spreadsheet ID still enforce that restriction. A successful dry run is required before sending. Send history is local to the bound spreadsheet; moving the script to a different spreadsheet does not transfer its log. It uses a document lock, checks quota, limits batches to 50 messages, and pauses after four minutes. No automatic triggers are created.
 
 Each send writes `PENDING` before calling MailApp and `SENT` afterward. These operations are not atomic. Ambiguous results stop for manual reconciliation, reducing duplicate risk without promising exactly-once delivery. See [recovery](USER_GUIDE.md#resume-sending-without-accidental-duplicates).
 

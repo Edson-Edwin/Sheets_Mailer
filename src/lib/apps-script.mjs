@@ -22,7 +22,13 @@ export function runCampaign(config, engine, services, dryRun) {
       .map((byte) => ((byte + 256) % 256).toString(16).padStart(2, "0"))
       .join("");
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  if (!book || book.getId() !== config.spreadsheetId)
+  if (!book)
+    throw new Error(
+      "No bound spreadsheet. Open your Google Sheet, then Extensions > Apps Script, and run the script there.",
+    );
+  // Older exported configurations may explicitly restrict the spreadsheet.
+  // New campaigns use the sheet this script is bound to without asking for an ID.
+  if (config.spreadsheetId && book.getId() !== config.spreadsheetId)
     throw new Error(
       "Wrong spreadsheet. Open Apps Script from the Google Sheet specified in the export.",
     );

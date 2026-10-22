@@ -88,7 +88,7 @@ Select **Continue to sending setup** when ready. You can always go back. Editing
 1. Open [Google Sheets](https://sheets.google.com) and create a spreadsheet.
 2. Use **File → Import → Upload** to import your Excel or CSV file.
 3. Check the worksheet tab name. It must exactly match the name shown in the app's sending guide. Rename it if needed.
-4. Copy the spreadsheet's browser address and paste it into **Google Sheet link** in the app.
+4. Keep that Google Sheet open. You do not need to copy its link or enter an ID in the app.
 
 The column headers and rendered message content must match the browser review. Importing Excel into Google can change displayed dates or numbers. The most reliable path is to finalize the Google Sheet first, download it as Excel (`.xlsx`), and import that download into the app. If you already wrote a template, save its draft before changing the file.
 
@@ -97,7 +97,7 @@ The column headers and rendered message content must match the browser review. I
 1. Check **I checked the recipients and messages in step 3.**
 2. Select **Prepare my sending script**.
 3. Select **Copy script**. If clipboard access fails, use the selected script under **View script (advanced)** or download it and open it in a text editor.
-4. In the destination Google Sheet, open **Extensions → Apps Script**. This binds the script to that spreadsheet; do not create an unrelated standalone script.
+4. In the destination Google Sheet, open **Extensions → Apps Script**. The script automatically uses that spreadsheet through `SpreadsheetApp.getActiveSpreadsheet()`; do not create an unrelated standalone script.
 5. In a new script project, replace the starter code with your copied script and save. Do not overwrite unrelated automation in an existing project; use a separate spreadsheet for your first test.
 
 ### Run the check first
@@ -114,7 +114,7 @@ Each execution sends at most 50 messages and pauses after about four minutes or 
 
 ## Save and resume
 
-Select **Save draft** to save your template, filters, sheet name, destination, attachments field, and campaign ID in this browser. This is explicit saving, not autosave. The spreadsheet rows are not saved. Keep the original file separately.
+Select **Save draft** to save your template, filters, sheet name, attachments field, and campaign ID in this browser. This is explicit saving, not autosave. The spreadsheet rows are not saved. Keep the original file separately.
 
 When you return, choose **Draft options → Resume saved draft**, then import the spreadsheet again. The saved worksheet is selected if it exists. Drafts do not move to another device, browser, domain, or private browsing session. Saving on a shared computer can leave personal text available to other users of that browser.
 
@@ -122,7 +122,7 @@ When you return, choose **Draft options → Resume saved draft**, then import th
 
 ## Resume sending without accidental duplicates
 
-The Google Sheet's `_AutoSheets_SendLog` records campaign IDs, message fingerprints, recipients, timestamps, and status. Keep this sheet and the original campaign ID. Already-sent recipients are skipped within that campaign, even if your template changes. Starting over creates a new campaign and does not reuse the previous campaign's duplicate history.
+The Google Sheet's `_AutoSheets_SendLog` records campaign IDs, message fingerprints, recipients, timestamps, and status. Keep this sheet and the original campaign ID. Already-sent recipients are skipped within that campaign, even if your template changes. Starting over creates a new campaign and does not reuse the previous campaign's duplicate history. Send history also belongs to the bound spreadsheet: running the same script in another spreadsheet with identical data can send again because it has a separate log.
 
 Before sending, the script writes `PENDING`; afterward it writes `SENT`. If execution stops between those steps, the outcome can be uncertain. The next run stops for manual review. Check each affected recipient in your Sent folder. Mark a log row `SENT` only if delivered; delete that pending row only after confirming it was not sent. **Never delete the entire log to retry.**
 

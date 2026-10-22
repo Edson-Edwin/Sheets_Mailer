@@ -580,7 +580,6 @@ export default function Home() {
                 sheetName={source.sheetName}
                 plan={result.plan}
                 pending={pending}
-                onChange={change}
                 demo={demo}
                 onUseOwnFile={() => go(0)}
               />

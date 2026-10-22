@@ -55,16 +55,17 @@ test("imports in worker, previews safe text, and exports executable production-b
   await expect(page.locator(".email-preview img")).toHaveCount(0);
   await page.getByRole("button", { name: "Review my emails" }).click();
   await page.getByRole("button", { name: "Continue to sending setup" }).click();
-  await page
-    .getByLabel("Google Sheet link")
-    .pressSequentially("abcdefghijklmnopqrst123456");
+  await expect(page.getByLabel("Google Sheet link")).toHaveCount(0);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Prepare my sending script" }).click();
   await page.getByText("View script (advanced)").click();
   const script = await page
     .getByLabel("Generated Google Apps Script")
     .inputValue();
-  const { services, state } = googleMocks(data);
+  expect(script).not.toContain('"spreadsheetId":');
+  const { services, state } = googleMocks(data, {
+    spreadsheetId: "different-bound-sheet-id",
+  });
   const context = vm.createContext(services);
   vm.runInContext(
     script + "\ndryRunEmails(); sendEmails(); sendEmails();",
@@ -103,6 +104,11 @@ test("filters, draft restore after reload, worksheet switching and complete rese
   expect(
     await page.evaluate(() => localStorage.getItem("autosheets-draft-v1")),
   ).not.toContain("one@example.com");
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("autosheets-draft-v1")!);
+    saved.spreadsheetId = "legacy-spreadsheet-id";
+    localStorage.setItem("autosheets-draft-v1", JSON.stringify(saved));
+  });
   await page.reload();
   await page.getByText("Draft options", { exact: true }).click();
   await page.getByRole("button", { name: "Resume saved draft" }).click();
@@ -115,6 +121,12 @@ test("filters, draft restore after reload, worksheet switching and complete rese
   await expect(page.getByLabel("Attachments · optional")).toHaveValue(
     "123456789012345",
   );
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("autosheets-draft-v1")!),
+    ),
+  ).not.toHaveProperty("spreadsheetId");
   await page.getByRole("button", { name: /Add contacts/ }).click();
   await page.getByLabel("Worksheet", { exact: true }).selectOption("Other");
   await expect(page.getByLabel("Filter 1 value")).toHaveCount(0);
@@ -190,7 +202,12 @@ test("mobile layout stays within the viewport, and column tokens work with keybo
   await page.getByRole("button", { name: "Use a starter email" }).click();
   await page.getByRole("button", { name: "Review my emails" }).click();
   await page.getByRole("button", { name: "Continue to sending setup" }).click();
-  await expect(page.getByLabel("Google Sheet link")).toBeVisible();
+  await expect(
+    page.getByText("The script uses that spreadsheet automatically", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Google Sheet link")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -235,7 +252,6 @@ test("clipboard failure offers manual copying and download still works", async (
   await compose(page);
   await page.getByRole("button", { name: "Review my emails" }).click();
   await page.getByRole("button", { name: "Continue to sending setup" }).click();
-  await page.getByLabel("Google Sheet link").fill("abcdefghijklmnopqrst123456");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Prepare my sending script" }).click();
   await page.getByRole("button", { name: "Copy script" }).click();
@@ -286,7 +302,6 @@ test("renders light and dark desktop layouts without external data requests", as
     fullPage: true,
   });
   await page.getByRole("button", { name: "Continue to sending setup" }).click();
-  await page.getByLabel("Google Sheet link").fill("abcdefghijklmnopqrst123456");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Prepare my sending script" }).click();
   await expect(page.getByRole("button", { name: "Copy script" })).toBeVisible();

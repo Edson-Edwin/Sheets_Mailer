@@ -54,9 +54,9 @@ Script preparation needs Web Crypto on HTTPS or localhost. Use a current browser
 
 ## Google sending
 
-### Wrong spreadsheet or missing worksheet
+### No bound spreadsheet or missing worksheet
 
-Use the spreadsheet whose URL you pasted into the app. Open Apps Script from that sheet's **Extensions** menu. Match the worksheet tab name exactly. A standalone script or a script bound to another spreadsheet will fail.
+Open the Google Sheet containing the contacts you reviewed, then choose **Extensions → Apps Script** and paste the generated code there. No sheet link or ID needs to be entered. A standalone script has no bound spreadsheet and will fail with setup instructions. Match the worksheet tab name exactly; the dry run also checks the message content against your browser review. Older exports that included a specific spreadsheet ID still require that original spreadsheet; generate a new script to use the current flow.
 
 ### Headers changed or messages differ from the browser review
 

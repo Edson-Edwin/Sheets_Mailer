@@ -2,7 +2,6 @@
 import { useRef, useState } from "react";
 import { generateAppsScript } from "@/lib/apps-script.mjs";
 import { engine } from "@/lib/mail-engine.mjs";
-import { spreadsheetId } from "@/lib/draft";
 import type { Draft, Plan, Sheet } from "@/lib/types";
 export function ExportPanel({
   draft,
@@ -10,7 +9,6 @@ export function ExportPanel({
   sheetName,
   plan,
   pending,
-  onChange,
   revision,
   demo,
   onUseOwnFile,
@@ -23,7 +21,6 @@ export function ExportPanel({
   sheetName: string;
   plan: Plan | null;
   pending: boolean;
-  onChange: (draft: Draft) => void;
 }) {
   const [reviewedVersion, setReviewedVersion] = useState<number | null>(null);
   const reviewed = reviewedVersion === revision;
@@ -35,12 +32,10 @@ export function ExportPanel({
     setFeedback({ revision, message });
   }
   const [busy, setBusy] = useState(false);
-  const [urlTouched, setUrlTouched] = useState(false);
   const scriptRef = useRef<HTMLTextAreaElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  const id = spreadsheetId(draft.spreadsheetId);
   const valid =
-    !!id && !!plan?.emails.length && !plan.errors.length && !pending && !demo;
+    !!plan?.emails.length && !plan.errors.length && !pending && !demo;
   async function prepare() {
     if (!valid || !plan) return;
     setBusy(true);
@@ -55,7 +50,6 @@ export function ExportPanel({
         revision,
         code: generateAppsScript({
           ...draft,
-          spreadsheetId: id,
           sheetName,
           headers: sheet.headers,
           expectedDigest,
@@ -113,11 +107,9 @@ export function ExportPanel({
   const nextHint =
     !plan?.emails.length || plan.errors.length
       ? "Go back to Review and fix any issues first."
-      : !id
-        ? "Paste your Google Sheet link above to continue."
-        : !reviewed
-          ? "Confirm that you’ve checked your emails to continue."
-          : "This prepares a script. It does not send any emails.";
+      : !reviewed
+        ? "Confirm that you’ve checked your emails to continue."
+        : "This prepares a script. It does not send any emails.";
   return (
     <section className="setup-layout" aria-labelledby="export-title">
       <div className="card export-card">
@@ -143,46 +135,14 @@ export function ExportPanel({
               <p className="small muted">
                 Open Google Sheets, create a spreadsheet, and use{" "}
                 <strong>File → Import → Upload</strong> to import your file.
-                Check the worksheet name and the displayed values. Copy the
-                spreadsheet’s address from your browser.
+                Check the worksheet name and the displayed values.
               </p>
             </details>
-            <div className="field">
-              <label htmlFor="spreadsheet-url">Google Sheet link</label>
-              <input
-                id="spreadsheet-url"
-                value={draft.spreadsheetId}
-                onBlur={() => setUrlTouched(true)}
-                onChange={(event) => {
-                  setUrlTouched(false);
-                  onChange({ ...draft, spreadsheetId: event.target.value });
-                }}
-                placeholder="https://docs.google.com/spreadsheets/d/…"
-                aria-describedby="destination-help"
-                aria-invalid={urlTouched && !!draft.spreadsheetId && !id}
-              />
-              <p id="destination-help" className="small muted">
-                Paste the full address from your browser. A spreadsheet ID works
-                too.
-              </p>
-            </div>
-            {urlTouched && draft.spreadsheetId && !id && (
-              <p className="inline-error" role="alert">
-                This doesn’t look like a Google Sheet link. Copy the full
-                address from the sheet’s browser tab.
-              </p>
-            )}
-            {id && (
-              <a
-                className="download-link"
-                href={`https://docs.google.com/spreadsheets/d/${id}/edit`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open this Google Sheet ↗
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            )}
+            <p className="callout">
+              Open <strong>Extensions → Apps Script</strong> from that Google
+              Sheet. The script uses that spreadsheet automatically; no link or
+              ID is needed.
+            </p>
           </div>
         </section>
         <section className="setup-step">

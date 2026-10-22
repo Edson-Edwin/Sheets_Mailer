@@ -15,7 +15,6 @@ export type Draft = {
   version: 1;
   campaignId: string;
   sheetName: string;
-  spreadsheetId: string;
   conditions: Condition[];
   to: string;
   subject: string;

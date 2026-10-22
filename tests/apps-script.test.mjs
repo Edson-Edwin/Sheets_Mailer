@@ -12,7 +12,6 @@ function fixture(data = matrix, overrides = {}, options = {}) {
   const sheet = engine.normalize(data);
   const config = {
     campaignId: "campaign-test",
-    spreadsheetId: "abcdefghijklmnopqrst123456",
     sheetName: "Contacts",
     to: "{{Email}}",
     subject: "Hello {{Name}}",
@@ -27,11 +26,12 @@ function fixture(data = matrix, overrides = {}, options = {}) {
   );
   return { config, ...googleMocks(data, options) };
 }
-test("generated script preserves literal interpolation, quotes, backslashes and HTML", () => {
+test("bound script works without a sheet ID and preserves literal user content", () => {
   const { config, services, state } = fixture(matrix, {
     body: 'Literal ${7*7} ` " \\ path\n<img src=x onerror=alert(1)> {{Count}}',
   });
   const context = vm.createContext(services);
+  assert.equal(config.spreadsheetId, undefined);
   vm.runInContext(generateAppsScript(config), context);
   vm.runInContext("dryRunEmails(); sendEmails(); sendEmails();", context);
   assert.equal(state.sent.length, 1);
@@ -42,6 +42,19 @@ test("generated script preserves literal interpolation, quotes, backslashes and 
   assert.equal(state.sent[0].htmlBody, undefined);
   assert.equal(state.ledger.data[1][2], "SENT");
 });
+test("standalone scripts explain how to bind a spreadsheet and never send", () => {
+  const { config, services, state } = fixture();
+  services.SpreadsheetApp.getActiveSpreadsheet = () => null;
+  const context = vm.createContext(services);
+  vm.runInContext(generateAppsScript(config), context);
+  for (const command of ["dryRunEmails()", "sendEmails()"])
+    assert.throws(
+      () => vm.runInContext(command, context),
+      /No bound spreadsheet.*Extensions/,
+    );
+  assert.equal(state.sent.length, 0);
+  assert.equal(state.properties.size, 0);
+});
 test("requires a successful dry run before sending", () => {
   const { config, services, state } = fixture();
   assert.throws(
@@ -50,7 +63,7 @@ test("requires a successful dry run before sending", () => {
   );
   assert.equal(state.sent.length, 0);
 });
-test("wrong spreadsheet, wrong sheet, changed headers and changed messages fail closed", () => {
+test("legacy spreadsheet restriction, wrong worksheet, changed headers and changed messages fail closed", () => {
   for (const change of [
     (f) => {
       f.config.spreadsheetId = "wrong";

@@ -57,7 +57,7 @@ The app does **not** send from the browser, track opens, schedule campaigns, syn
 1. **Add contacts:** use the [example CSV](public/sample-contacts.csv) to understand the format. Each person needs their own row; the first row contains column names.
 2. **Write email:** select the email column, add a subject and message, and check the live preview.
 3. **Review:** inspect recipients and personalized messages. Resolve any errors.
-4. **Set up sending:** put the same data in Google Sheets, paste the sheet link into the app, and prepare the script. Follow the guide to run `dryRunEmails` first, then `sendEmails` when you are ready.
+4. **Set up sending:** put the same data in Google Sheets and prepare the script. Open **Extensions → Apps Script** from that sheet and paste the code there; no sheet link or ID is needed. Follow the guide to run `dryRunEmails` first, then `sendEmails` when you are ready.
 
 Preparing or copying a script sends nothing. **Running `sendEmails` in Google sends real emails.** See the [full walkthrough](docs/USER_GUIDE.md) for testing, permissions, attachments, and resuming a paused campaign.
 
