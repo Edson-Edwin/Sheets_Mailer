@@ -11,9 +11,10 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "predev": "node scripts/build-worker.mjs",
-    "prebuild": "node scripts/build-worker.mjs",
+    "prebuild": "node scripts/build-notices.mjs && node scripts/build-worker.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "licenses": "node scripts/build-notices.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.23.0",
@@ -37,5 +38,18 @@
     "prettier": "^3.9.10",
     "typescript": "^5",
     "typescript-eslint": "^8.72.0"
+  },
+  "description": "Free, open-source, frontend-only spreadsheet mail merge. Preview locally and send through your own Google account.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Edson-Edwin/Sheets_Mailer.git"
+  },
+  "homepage": "https://sheets-mailer.vercel.app",
+  "bugs": {
+    "url": "https://github.com/Edson-Edwin/Sheets_Mailer/issues"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/Edson-Edwin/Sheets_Mailer/security/advisories/new
+    about: Use private reporting for security issues; do not disclose exploits or private data in a public issue.
+  - name: Beginner documentation
+    url: https://github.com/Edson-Edwin/Sheets_Mailer#documentation
+    about: Setup, self-hosting, user guide, and troubleshooting.

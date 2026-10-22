@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a usability improvement or feature.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe who encounters it and what they are trying to do.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Suggested improvement
+      description: The core project must remain frontend-only and independently hostable as static files.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or examples
+      description: Optional. Use fictional data in screenshots and examples.

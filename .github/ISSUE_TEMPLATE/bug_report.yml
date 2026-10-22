@@ -1,0 +1,39 @@
+name: Bug report
+description: Something is not working as expected.
+body:
+  - type: markdown
+    attributes:
+      value: "Use fictional data. Do not include real contact lists, private sheet links, passwords, or unredacted generated scripts. For vulnerabilities, use Security → Report a vulnerability."
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include what you expected and the exact error message, with private data removed.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: List the steps and include a tiny fictional CSV example if relevant.
+      placeholder: "1. Open the app\n2. Import…\n3. Select…"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where does this happen?
+      options:
+        - Public demo
+        - Local development or preview
+        - My own hosted copy
+        - Google Apps Script
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Browser, operating system, and version
+      description: Include the commit if known; for setup/build issues, include Node.js/npm versions and relevant redacted build logs.
+    validations:
+      required: true

@@ -1,0 +1,20 @@
+name: Help using the project
+description: Ask a setup, hosting, or usage question.
+body:
+  - type: markdown
+    attributes:
+      value: "Check the README and docs/TROUBLESHOOTING.md first. Please keep private contacts, sheet links, credentials, and generated scripts out of public issues."
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: Tell us which guide and step you are following and where you are stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Include relevant errors and your browser/OS. Support is community-based and best-effort.
+    validations:
+      required: true

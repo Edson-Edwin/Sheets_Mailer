@@ -1,94 +1,104 @@
 # AutoSheets Mailer
 
-A frontend-only spreadsheet mail-merge builder. Import XLSX, XLS, or CSV, filter rows, compose plain-text personalized messages, inspect every message, and export Google Apps Script.
+**Turn spreadsheet rows into personal emails — free, open source, and yours to host.**
 
-The Vercel deployment contains **static HTML, CSS, JavaScript, and a browser worker only**. There are no API routes, Server Actions, database, authentication service, email credentials, or hosted application backend. Sending happens only when you separately run the exported script in your own Google account.
+[![Frontend checks](https://github.com/Edson-Edwin/Sheets_Mailer/actions/workflows/ci.yml/badge.svg)](https://github.com/Edson-Edwin/Sheets_Mailer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Development
+Import an Excel or CSV file, choose your contacts, write one message, and preview the personalized emails. When you are ready, export a script and run it in your own Google account to send.
 
-Use Node.js 22+ and npm.
+**The website is entirely frontend-only.** No database, app backend, API keys, paid email service, or environment variables are required. Your spreadsheet is processed in your browser. Sending happens separately in Google Apps Script.
+
+[Try the live app](https://sheets-mailer.vercel.app) · [Read the user guide](docs/USER_GUIDE.md) · [Get help](docs/TROUBLESHOOTING.md)
+
+## Choose how to start
+
+| I want to…                                | Start here                                                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Try it without installing anything        | Open the [live app](https://sheets-mailer.vercel.app) and select **Try sample data**. Sample mode cannot send or export emails. |
+| Host my own copy without using a terminal | Use **Deploy with Vercel** below, or follow the [hosting guide](docs/SELF_HOSTING.md).                                          |
+| Run it on my computer                     | Follow the quick start below or the [beginner setup guide](docs/GETTING_STARTED.md).                                            |
+| Send my first real email                  | Follow the [step-by-step user guide](docs/USER_GUIDE.md), starting with one address you control.                                |
+| Improve the project                       | Read [Contributing](CONTRIBUTING.md). Documentation fixes are welcome.                                                          |
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FEdson-Edwin%2FSheets_Mailer)
+
+The button creates a copy in your Git account and a deployment in your Vercel account. Keep the included configuration: **Other** framework preset, `npm run build`, output directory `out`. No secrets are needed. See [hosting details and costs](docs/SELF_HOSTING.md).
+
+## Run locally
+
+Install [Node.js 22](https://nodejs.org/en/download) or a newer supported LTS version and [Git](https://git-scm.com/downloads). Node.js includes npm. Then open Terminal, PowerShell, or your editor's terminal:
 
 ```sh
+git clone https://github.com/Edson-Edwin/Sheets_Mailer.git
+cd Sheets_Mailer
 npm ci
 npm run dev
 ```
 
-`predev` and `prebuild` bundle the spreadsheet worker. After changing worker or shared engine code during development, restart `npm run dev` to rebuild the worker.
+Open [http://localhost:3000](http://localhost:3000), then select **Try sample data**. Leave the terminal running while you use the app; press **Ctrl+C** to stop it. If the terminal shows a different port, open that address instead.
+
+No `.env` file is needed. Prefer downloading a ZIP? See [the setup guide](docs/GETTING_STARTED.md#download-without-git).
+
+## What you can do
+
+- Import `.xlsx`, `.xls`, and `.csv` files and choose a worksheet.
+- Filter contacts with optional rules and inspect the included rows.
+- Select an email column, use a starter message, and insert details such as `{{Name}}` with a click.
+- Preview plain-text messages before exporting anything.
+- Save a draft in your current browser and resume it later.
+- Include Google Drive attachments and export a script with a required dry run, quota checks, and a send log.
+- Use the guided interface on mobile or desktop, with keyboard navigation and light/dark themes.
+
+The app does **not** send from the browser, track opens, schedule campaigns, sync drafts across devices, or create HTML emails. Imported contacts disappear when you reload; saved drafts keep the template and settings, not the spreadsheet rows.
+
+## Your first campaign
+
+1. **Add contacts:** use the [example CSV](public/sample-contacts.csv) to understand the format. Each person needs their own row; the first row contains column names.
+2. **Write email:** select the email column, add a subject and message, and check the live preview.
+3. **Review:** inspect recipients and personalized messages. Resolve any errors.
+4. **Set up sending:** put the same data in Google Sheets, paste the sheet link into the app, and prepare the script. Follow the guide to run `dryRunEmails` first, then `sendEmails` when you are ready.
+
+Preparing or copying a script sends nothing. **Running `sendEmails` in Google sends real emails.** See the [full walkthrough](docs/USER_GUIDE.md) for testing, permissions, attachments, and resuming a paused campaign.
+
+## Free software, independent hosting
+
+AutoSheets Mailer is licensed under [MIT](LICENSE). You can use, modify, redistribute, and host it, including for commercial use, subject to the license notice requirements. There is no project subscription or license fee.
+
+Hosting providers and Google have their own terms and limits. For example, [Vercel Hobby](https://vercel.com/docs/plans/hobby) is for personal, non-commercial use; choose an appropriate plan or another static host for other uses. Google imposes [Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas). Free software does not mean unlimited free hosting or email delivery.
+
+## Privacy and limits
+
+The app does not upload your spreadsheet, send its contents to an API, or use analytics. Saved drafts are stored only in the browser where you save them. Google handles your sheet, attachments, and outgoing email when you run the exported script. A hosting provider may keep ordinary website access logs.
+
+Files are limited to **10 MB**, with at most **50,000 data rows**, **200 columns**, and **1 million cells** per worksheet. The parser runs in a browser worker with a 20-second timeout. Actual capacity also depends on your device. See [privacy and architecture](docs/ARCHITECTURE.md) and [security reporting](SECURITY.md).
+
+## Documentation
+
+- [Beginner setup](docs/GETTING_STARTED.md) — install, clone or download, run, and update.
+- [User guide](docs/USER_GUIDE.md) — the complete spreadsheet-to-email workflow.
+- [Self-hosting](docs/SELF_HOSTING.md) — your own Vercel deployment or another static host.
+- [Troubleshooting](docs/TROUBLESHOOTING.md) — common installation, import, deployment, and sending problems.
+- [Architecture](docs/ARCHITECTURE.md) — data flow, code map, and design limits.
+- [Contributing](CONTRIBUTING.md) — development checks and your first pull request.
+- [Security](SECURITY.md), [community guidelines](CODE_OF_CONDUCT.md), and [dependency notices](THIRD_PARTY_NOTICES.md).
+
+## Development checks
 
 ```sh
 npm run lint
 npm run typecheck
+npm run format:check
 npm test
 npm run build
-npm start
-```
-
-`npm run build` produces `out/`. `npm start` is a local-only static file preview, not a deployment backend. No remote fonts are fetched during build.
-
-Browser regression tests run against the static production build:
-
-```sh
 npx playwright install chromium
-npm run build
 npm run test:e2e
 ```
 
-## Deploy on Vercel
+CI runs the frontend checks on pushes and pull requests. Browser tests use the production static build; sending tests use mocked Google services and never send real email.
 
-1. Import this Git repository into Vercel.
-2. Use the **Other** framework preset, install command `npm ci`, build command `npm run build`, and output directory `out`. The checked-in `vercel.json` sets `framework: null` to select static hosting and overrides the framework preset for this deployment.
-3. Deploy. No environment variables or backend services are needed.
+## Help and contributions
 
-Next.js still builds the frontend with `output: 'export'`. Vercel serves the resulting files directly, without its Next.js server adapter. Do not combine the Next.js framework preset with `outputDirectory: 'out'`: the adapter expects build manifests in `.next`, and this combination fails with `NEXT_NO_ROUTES_MANIFEST`.
+Found a bug or an unclear instruction? [Open an issue](https://github.com/Edson-Edwin/Sheets_Mailer/issues/new/choose) with a small example using fictional data. Do not post real contact lists, private sheet links, or generated scripts containing personal information. Report vulnerabilities privately using [Security](SECURITY.md).
 
-The build must be allowed to download dependencies, including the official SheetJS tarball. The deployed site makes no external API requests. Vercel response headers restrict connections, framing, forms, and browser permissions. Inline scripts are permitted for Next.js static hydration; dynamic code evaluation is not permitted. Email content is never inserted as HTML.
-
-## Campaign workflow
-
-The workspace guides users through four steps. The numbered navigation supports returning to earlier steps; each next action explains what is required before continuing.
-
-1. **Add contacts.** Import a spreadsheet and select a worksheet. Its first row must contain unique, nonempty headers. Headers are trimmed; missing headers and duplicates are rejected. Empty rows are skipped. Optional filters and a paginated contact table are available below the upload. Changing worksheets or files clears filters, except when resuming a saved draft.
-2. **Write email.** Select the column containing email addresses, then write a subject and message or use the starter email. Click a column chip to insert `{{Column}}` into the last focused field. The live preview shows the first valid personalized message. Custom recipient values and Drive attachments remain available when needed.
-3. **Review.** Inspect matching messages, five per page. Exact duplicate messages are removed. Conflicting messages to the same recipient, invalid addresses, unknown placeholders, and empty rendered subjects/bodies block sending setup.
-4. **Set up sending.** Paste the destination Google Sheet link, confirm the review, and select **Prepare my sending script**. Copy or download the result and follow the numbered guide. In the destination sheet, open **Extensions → Apps Script**, paste and save the script, then run `dryRunEmails`. Authorize the required Google permissions. This checks data and attachment access without sending. Run `sendEmails` only after the check succeeds; run it again to resume after a batch or quota pause. Any edit invalidates the previous confirmation and script.
-
-**Try sample data** provides a complete practice journey with fictional contacts and a prefilled email. Script export is disabled in practice mode. Uploading your own file clears the sample message. A downloadable CSV example explains the expected spreadsheet structure.
-
-All filter conditions must match. Text comparisons ignore case and outer spaces. Numeric comparisons require complete plain numbers: `1200.50` works; `1,200`, `$12`, and `12abc` do not. Blank checks are explicit operators. Spaces inside placeholders are supported; zero and false values are preserved.
-
-### Data fidelity
-
-The importer uses displayed spreadsheet strings; the script uses Google Sheets `getDisplayValues()`. Formatting, date locale, and numeric conversion can differ when Excel/CSV is imported into Google Sheets. A SHA-256 fingerprint of all reviewed messages prevents sending changed content. If the check fails, download the destination Google Sheet as XLSX, import it here, and regenerate. Changing the fingerprint by hand bypasses this protection.
-
-Attachments accept Drive file IDs or `https://drive.google.com/file/d/...`, `open?id=...`, and `uc?id=...` links. Google checks permissions, trashed files, and total blob size. A missing or oversized attachment stops sending; it is never silently omitted. Native Google files use the blob representation returned by Drive.
-
-## Sending and recovery
-
-The script requires the exact spreadsheet ID and worksheet name and validates every matching row before sending. A successful dry run is required. It acquires a document lock, sends at most 50 messages per execution, checks remaining recipient quota, and pauses after four minutes to leave headroom below Google's execution limit. No automatic triggers are created.
-
-`_AutoSheets_SendLog` records campaign IDs, message digests, recipient addresses, timestamps, and status in your Google Sheet. Keep the log and save your draft to preserve the campaign ID. Repeated runs skip recipients already sent in that campaign, even if templates change. Resetting starts a new campaign; it does not reuse previous deduplication history.
-
-Before a send, the script durably writes `PENDING`; afterward it writes `SENT`. Email delivery and a spreadsheet write cannot be one atomic operation. If sending fails or execution stops between those writes, reruns stop for manual reconciliation rather than risking an automatic duplicate. Inspect the corresponding recipients in your Sent folder. Mark the row `SENT` if delivered; delete the pending row only after confirming it was not sent. Never remove the entire log to retry. This is conservative duplicate prevention, not an exactly-once delivery guarantee.
-
-Google's daily quotas and authorization rules still apply. Real Google delivery was not exercised by automated tests; the tests use mocked Google services.
-
-## Privacy and limits
-
-- Spreadsheet files and parsed rows stay in browser memory; nothing is uploaded by the app.
-- Draft saving is explicit. Templates, filters, destination ID, worksheet name, and campaign ID are saved in this browser's local storage. Templates can contain personal information. Imported rows are not persisted.
-- Choose **Draft options → Resume saved draft**, then add the original spreadsheet again. The saved worksheet is selected automatically when present. **Delete saved draft** deletes the saved copy; **Start over** clears the current workspace, including attachments, but leaves saved drafts intact. Both destructive actions ask for confirmation.
-- Limits: 10 MB per file; 50,000 data rows, 200 columns, and 1 million cells per worksheet. Parsing runs in a worker with a 20-second timeout and cancellation. It is still bounded by available browser memory; compressed workbooks can consume more memory than their file size.
-- Table and JSON views render at most 50 rows per page. Preview renders at most five messages per page.
-- The editable JavaScript simulator has been replaced with deterministic, plain-text review. The browser never executes pasted/generated code.
-- Plain text is deliberate: HTML in templates or cells remains text. HTML email editing is not supported.
-
-## Structure
-
-- `src/lib/mail-engine.mjs`: dependency-free shared normalization, filters, template rendering, validation, and message planning.
-- `src/lib/apps-script.mjs`: JSON-safe code export and resumable Google execution logic.
-- `src/workers/spreadsheet.worker.ts`: patched SheetJS parser, isolated from the UI thread.
-- `src/hooks/use-spreadsheet.ts`: import lifecycle, cancellation, timeout, and stale-response protection.
-- `src/components/`: upload/filter controls, paginated data inspection, composer, review, and export.
-- `tests/`: core regression tests, mocked script execution, and production browser workflows.
-
-SheetJS is pinned to the official 0.20.3 tarball because the npm-registry `xlsx` package is outdated. Do not replace it with `xlsx@0.18.5`. See the [official installation guide](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/).
+Maintained by [Edson-Edwin](https://github.com/Edson-Edwin) and contributors. Community support is best-effort. See [LICENSE](LICENSE) for the software's terms and warranty disclaimer.

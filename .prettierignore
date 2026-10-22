@@ -5,6 +5,9 @@ public/spreadsheet-worker.js
 package-lock.json
 test-results
 playwright-report
+.vercel
+public/LICENSE.txt
+public/THIRD_PARTY_NOTICES.txt
 
 AGENTS.md
 CLAUDE.md
