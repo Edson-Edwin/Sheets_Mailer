@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Generated browser worker and browser test output
+/public/spreadsheet-worker.js
+/test-results/
+/playwright-report/

@@ -1,955 +1,653 @@
 "use client";
 
-import { useState, useRef, useMemo } from 'react';
-import * as XLSX from 'xlsx';
-import { UploadCloud, FileSpreadsheet, LayoutList, RefreshCw, AlertCircle, Filter, Check, Trash2, X, TableProperties, Code, GripVertical, Play, ChevronDown, ChevronUp, Mail, Code2, Copy, Terminal } from 'lucide-react';
+import { useDeferredValue, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  FileSpreadsheet,
+  HelpCircle,
+  LockKeyhole,
+  Mail,
+  Save,
+} from "lucide-react";
+import { SourcePanel, FilterPanel } from "@/components/source-panel";
+import { DataPreview } from "@/components/data-preview";
+import { Composer } from "@/components/composer";
+import { LivePreview } from "@/components/live-preview";
+import { ReviewPanel } from "@/components/review-panel";
+import { ExportPanel } from "@/components/export-panel";
+import { useSpreadsheet } from "@/hooks/use-spreadsheet";
+import { blankDraft, DRAFT_KEY, readDraft } from "@/lib/draft";
+import { engine } from "@/lib/mail-engine.mjs";
+import type { Draft, Plan } from "@/lib/types";
 
-type Condition = {
-  operator: string;
-  value: string;
-};
-
+const steps = [
+  {
+    name: "Add contacts",
+    title: "Start with your spreadsheet.",
+    description:
+      "Add your contact list. We’ll help you turn each row into a personal email.",
+  },
+  {
+    name: "Write email",
+    title: "Make it feel personal.",
+    description:
+      "Choose your email column, write your message, and watch the preview take shape.",
+  },
+  {
+    name: "Review",
+    title: "A quick check before you continue.",
+    description:
+      "Look over the recipients and messages. You can go back and edit anything.",
+  },
+  {
+    name: "Set up sending",
+    title: "You’re ready for the final step.",
+    description:
+      "Follow the guide to send from your Google account. Preparing the script does not send emails.",
+  },
+];
 export default function Home() {
-  const [columns, setColumns] = useState<string[]>([]);
-  const [fileName, setFileName] = useState<string>('');
-  const [sheets, setSheets] = useState<string[]>([]);
-  const [selectedSheet, setSelectedSheet] = useState<string>('');
-  const [conditions, setConditions] = useState<Record<string, Condition>>({});
-  const [editingCondition, setEditingCondition] = useState<string | null>(null);
-  const [rowData, setRowData] = useState<Record<string, any>[]>([]);
-  const [viewMode, setViewMode] = useState<'table' | 'json'>('json');
-  const [isDataExpanded, setIsDataExpanded] = useState(false);
-  const [emailTemplate, setEmailTemplate] = useState('');
-  const [emailTo, setEmailTo] = useState('');
-  const [emailSubject, setEmailSubject] = useState('');
-  const [emailAttachment, setEmailAttachment] = useState('');
-  const [previews, setPreviews] = useState<{to: string, subject: string, body: string}[]>([]);
-  const [showScript, setShowScript] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [isSimModalOpen, setIsSimModalOpen] = useState(false);
-  const [simCode, setSimCode] = useState('');
-  const [simResult, setSimResult] = useState<{success: boolean, emails: any[], logs: string[], error?: string} | null>(null);
-  const [copiedBadge, setCopiedBadge] = useState<string | null>(null);
-
-  const handleCopyBadge = (col: string) => {
-    navigator.clipboard.writeText(`{{${col}}}`);
-    setCopiedBadge(col);
-    setTimeout(() => setCopiedBadge(null), 2000);
-  };
-
-  const filteredData = useMemo(() => {
-    if (!rowData || rowData.length === 0) return [];
-    
-    const condList = Object.entries(conditions).map(([col, cond]) => {
-      const isNum = cond.operator === 'greater_than' || cond.operator === 'less_than';
-      return {
-        col,
-        op: cond.operator,
-        strVal: cond.value.toLowerCase(),
-        numVal: isNum ? parseFloat(cond.value) : NaN
-      };
-    });
-    
-    if (condList.length === 0) return rowData;
-
-    return rowData.filter(row => {
-      return condList.every(c => {
-        const rawCell = row[c.col] ?? '';
-        const cellValue = String(rawCell).toLowerCase();
-        
-        switch (c.op) {
-          case 'equals': return cellValue === c.strVal;
-          case 'not_equals': return cellValue !== c.strVal;
-          case 'contains': return cellValue.includes(c.strVal);
-          case 'greater_than': {
-            const numCell = parseFloat(cellValue);
-            if (!isNaN(numCell) && !isNaN(c.numVal)) return numCell > c.numVal;
-            return cellValue > c.strVal;
-          }
-          case 'less_than': {
-            const numCell = parseFloat(cellValue);
-            if (!isNaN(numCell) && !isNaN(c.numVal)) return numCell < c.numVal;
-            return cellValue < c.strVal;
-          }
-          default: return true;
-        }
-      });
-    });
-  }, [rowData, conditions]);
-
-  const generateAppsScript = () => {
-    const condStr = JSON.stringify(conditions, null, 2);
-    return `function sendEmails() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  const data = sheet.getDataRange().getValues();
-  
-  if (data.length < 2) {
-    Logger.log("No data found in the active sheet.");
-    return;
-  }
-  
-  const headers = data[0].map(h => String(h).trim());
-  const rows = data.slice(1);
-  
-  const emailToTemplate = \`${emailTo.replace(/`/g, '\\`').replace(/\\$/g, '\\\\$')}\`;
-  const emailSubjectTemplate = \`${emailSubject.replace(/`/g, '\\`').replace(/\\$/g, '\\\\$')}\`;
-  const emailAttachmentTemplate = \`${emailAttachment.replace(/`/g, '\\`').replace(/\\$/g, '\\\\$')}\`;
-  const emailBodyTemplate = \`${emailTemplate.replace(/`/g, '\\`').replace(/\\$/g, '\\\\$')}\`;
-  
-  const conditionsMap = ${condStr};
-  const condKeys = Object.keys(conditionsMap);
-  
-  const preProcessedConds = condKeys.map(col => {
-    const cond = conditionsMap[col];
-    const isNum = cond.operator === 'greater_than' || cond.operator === 'less_than';
-    return {
-      colIdx: headers.indexOf(col),
-      op: cond.operator,
-      strVal: String(cond.value).toLowerCase(),
-      numVal: isNum ? parseFloat(cond.value) : NaN
-    };
-  }).filter(c => c.colIdx !== -1);
-  
-  let emailsSent = 0;
-  
-  rows.forEach((row) => {
-    let passes = true;
-    for (let i = 0; i < preProcessedConds.length; i++) {
-      const c = preProcessedConds[i];
-      const cellValue = String(row[c.colIdx] || '').toLowerCase();
-      
-      switch (c.op) {
-        case 'equals': if (cellValue !== c.strVal) passes = false; break;
-        case 'not_equals': if (cellValue === c.strVal) passes = false; break;
-        case 'contains': if (!cellValue.includes(c.strVal)) passes = false; break;
-        case 'greater_than': {
-          const numCell = parseFloat(cellValue);
-          if (!isNaN(numCell) && !isNaN(c.numVal)) {
-            if (!(numCell > c.numVal)) passes = false;
-          } else {
-            if (!(cellValue > c.strVal)) passes = false;
-          }
-          break;
-        }
-        case 'less_than': {
-          const numCell = parseFloat(cellValue);
-          if (!isNaN(numCell) && !isNaN(c.numVal)) {
-            if (!(numCell < c.numVal)) passes = false;
-          } else {
-            if (!(cellValue < c.strVal)) passes = false;
-          }
-          break;
-        }
-      }
-      if (!passes) break;
-    }
-    
-    if (!passes) return;
-    
-    const replacer = (match, p1) => {
-      const idx = headers.indexOf(p1.trim());
-      return idx !== -1 ? String(row[idx] || '') : match;
-    };
-    
-    const toRaw = emailToTemplate.replace(/\\{\\{\\s*([^{}]+)\\s*\\}\\}/g, replacer);
-    const subject = emailSubjectTemplate.replace(/\\{\\{\\s*([^{}]+)\\s*\\}\\}/g, replacer);
-    const attachmentLink = emailAttachmentTemplate.replace(/\\{\\{\\s*([^{}]+)\\s*\\}\\}/g, replacer);
-    const body = emailBodyTemplate.replace(/\\{\\{\\s*([^{}]+)\\s*\\}\\}/g, replacer);
-    
-    const cleanTo = toRaw.split(/[\\s,;]+/).filter(e => e.trim().length > 0).join(',');
-    
-    let attachments = [];
-    if (attachmentLink && attachmentLink.trim() !== "") {
-      const rawTokens = attachmentLink.split(/[\\s,;]+/).filter(token => token.trim().length > 0);
-      rawTokens.forEach(token => {
-        let id = token;
-        const urlMatch = token.match(/(?:\\/d\\/|id=)([-\\w]+)/);
-        if (urlMatch) {
-          id = urlMatch[1];
-        } else {
-          const idMatch = token.match(/[-\\w]{15,}/);
-          if (idMatch) id = idMatch[0];
-        }
-        
-        try {
-          attachments.push(DriveApp.getFileById(id));
-        } catch(e) {
-          Logger.log("Failed to attach file: " + id + " - " + e.message);
-        }
-      });
-    }
-    
-    if (cleanTo !== "") {
-      try {
-        const htmlFormattedBody = body.replace(/\\n/g, '<br>');
-        
-        const emailOpts = {
-          to: cleanTo,
-          subject: subject,
-          body: body,
-          htmlBody: htmlFormattedBody
-        };
-        
-        if (attachments.length > 0) {
-          emailOpts.attachments = attachments;
-        }
-        
-        MailApp.sendEmail(emailOpts);
-        
-        Logger.log("Sent email to: " + cleanTo);
-        emailsSent++;
-        Utilities.sleep(1500); 
-      } catch (err) {
-        Logger.log("Error sending email to " + cleanTo + ": " + err.message);
-      }
-    }
-  });
-  
-  Logger.log("Finished processing. Total emails sent: " + emailsSent);
-}`;
-  };
-
-  const handleRunPreview = () => {
-    if (filteredData.length === 0 || (!emailTemplate.trim() && !emailSubject.trim() && !emailTo.trim())) {
-      setPreviews([]);
-      return;
-    }
-    
-    // O(k) Fisher-Yates random selection for high performance on large datasets
-    const selected = [];
-    const pool = [...filteredData];
-    const n = Math.min(5, pool.length);
-    
-    for (let i = 0; i < n; i++) {
-      const randIdx = Math.floor(Math.random() * pool.length);
-      selected.push(pool[randIdx]);
-      pool[randIdx] = pool[pool.length - 1]; // Swap with last element
-      pool.pop(); // Remove last element
-    }
-    
-    // Fast regex template replacement
-    const replaceVars = (template: string, row: any) => {
-      return template.replace(/\{\{\s*([^{}]+)\s*\}\}/g, (match, colName) => {
-        return String(row[colName] ?? match);
-      });
-    };
-    
-    const generated = selected.map(row => {
-      return {
-        to: replaceVars(emailTo, row),
-        subject: replaceVars(emailSubject, row),
-        body: replaceVars(emailTemplate, row)
-      };
-    });
-    
-    setPreviews(generated);
-  };
-
-  const openSimModal = () => {
-    setSimCode(generateAppsScript());
-    setSimResult(null);
-    setIsSimModalOpen(true);
-  };
-  
-  const handleRunSim = () => {
-    // 1. O(k) Random selection of 5 rows
-    const selected: Record<string, any>[] = [];
-    const pool = [...filteredData];
-    const n = Math.min(5, pool.length);
-    for (let i = 0; i < n; i++) {
-      const randIdx = Math.floor(Math.random() * pool.length);
-      selected.push(pool[randIdx]);
-      pool[randIdx] = pool[pool.length - 1];
-      pool.pop();
-    }
-    
-    const logs: string[] = [];
-    const emails: any[] = [];
-    
-    // 2. Mock Google Apps Script Native Objects
-    const mockSpreadsheetApp = {
-      getActiveSpreadsheet: () => ({
-        getActiveSheet: () => ({
-          getDataRange: () => ({
-            getValues: () => {
-              const data: any[][] = [columns];
-              selected.forEach(row => {
-                data.push(columns.map(h => row[h] !== undefined ? row[h] : ''));
-              });
-              return data;
-            }
-          })
-        })
-      })
-    };
-    
-    const mockMailApp = {
-      sendEmail: (params: any) => emails.push(params)
-    };
-    
-    const mockLogger = {
-      log: (msg: any) => logs.push(String(msg))
-    };
-    
-    const mockUtilities = {
-      sleep: () => {} // Instant execution for preview
-    };
-    
-    const mockDriveApp = {
-      getFileById: (id: string) => ({ id, name: "MockFile_" + id.substring(0, 8) + ".pdf" })
-    };
-
+  const source = useSpreadsheet();
+  const [draft, setDraft] = useState<Draft>(blankDraft);
+  const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [savedRevision, setSavedRevision] = useState(-1);
+  const [activeStep, setActiveStep] = useState(0);
+  const [demo, setDemo] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState<Draft | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const options = useRef<HTMLDetailsElement>(null);
+  const deferred = useDeferredValue(draft);
+  const pending = deferred !== draft;
+  const result = useMemo(() => {
+    if (!source.sheet) return { plan: null, error: "", rows: [] };
     try {
-      // 3. Inject mock environment into user's string code
-      const runner = new Function(
-        'SpreadsheetApp', 'MailApp', 'Logger', 'Utilities', 'DriveApp',
-        simCode + '\n\nif (typeof sendEmails === "function") sendEmails();'
+      engine.validateConditions(deferred.conditions, source.sheet.headers);
+      const rows = source.sheet.rows.filter((row) =>
+        engine.matches(row.values, deferred.conditions),
       );
-      
-      runner(mockSpreadsheetApp, mockMailApp, mockLogger, mockUtilities, mockDriveApp);
-      setSimResult({ success: true, emails, logs });
-    } catch (err: any) {
-      setSimResult({ success: false, emails: [], logs: logs, error: err.message });
-    }
-  };
-  const [tempCondition, setTempCondition] = useState<Condition>({ operator: 'equals', value: '' });
-  const [isDragging, setIsDragging] = useState(false);
-  const [isParsing, setIsParsing] = useState(false);
-  const [error, setError] = useState<string>('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const workbookRef = useRef<XLSX.WorkBook | null>(null);
-
-  const operatorLabels: Record<string, string> = {
-    equals: '=',
-    not_equals: '!=',
-    greater_than: '>',
-    less_than: '<',
-    contains: 'Contains',
-  };
-
-  const handleAddCondition = (col: string) => {
-    setEditingCondition(col);
-    setTempCondition(conditions[col] || { operator: 'equals', value: '' });
-  };
-
-  const handleSaveCondition = (col: string) => {
-    if (tempCondition.value.trim() === '') {
-      handleRemoveCondition(col);
-      return;
-    }
-    setConditions(prev => ({ ...prev, [col]: tempCondition }));
-    setEditingCondition(null);
-  };
-
-  const handleRemoveCondition = (col: string) => {
-    setConditions(prev => {
-      const next = { ...prev };
-      delete next[col];
-      return next;
-    });
-    setEditingCondition(null);
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      processFile(file);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      processFile(file);
-    }
-  };
-
-  const extractColumns = (workbook: XLSX.WorkBook, sheetName: string) => {
-    try {
-      const worksheet = workbook.Sheets[sheetName];
-      const rawData = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: '' });
-      
-      if (rawData.length > 0) {
-        const headers = rawData[0].map(h => String(h));
-        const validHeaders = headers.filter(h => h !== undefined && h !== null && h !== '');
-        
-        if (validHeaders.length > 0) {
-          setColumns(validHeaders);
-          setError('');
-          
-          const rows = rawData.slice(1).map(row => {
-            const obj: Record<string, any> = {};
-            headers.forEach((h, i) => {
-              if (h) obj[h] = row[i];
-            });
-            return obj;
-          });
-          
-          const nonEmptyRows = rows.filter(row => Object.values(row).some(v => v !== ''));
-          setRowData(nonEmptyRows);
-        } else {
-          setError(`Could not find any columns in the first row of sheet "${sheetName}".`);
-          setColumns([]);
-          setRowData([]);
-        }
-      } else {
-        setError(`Sheet "${sheetName}" appears to be empty.`);
-        setColumns([]);
-        setRowData([]);
+      try {
+        return {
+          plan: engine.plan(source.sheet, deferred) as Plan,
+          error: "",
+          rows,
+        };
+      } catch (error) {
+        return {
+          plan: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Unable to prepare messages.",
+          rows,
+        };
       }
-    } catch (err) {
-      console.error("Error extracting columns:", err);
-      setError(`Failed to extract columns from sheet "${sheetName}".`);
-      setColumns([]);
-      setRowData([]);
+    } catch (error) {
+      return {
+        plan: null,
+        error: error instanceof Error ? error.message : "Invalid filters.",
+        rows: [],
+      };
     }
-  };
-
-  const processFile = (file: File) => {
-    setError('');
-    
-    // Check if file is excel
-    const isExcel = file.name.match(/\.(xlsx|xls|csv)$/i);
-    if (!isExcel) {
-      setError('Please upload a valid Excel or CSV file.');
+  }, [source.sheet, deferred]);
+  const canWrite = !!source.sheet && result.rows.length > 0 && !pending;
+  const completeFields =
+    !!draft.to.trim() && !!draft.subject.trim() && !!draft.body.trim();
+  const canReview = canWrite && completeFields;
+  const canExport =
+    canReview && !!result.plan?.emails.length && !result.plan.errors.length;
+  const accessibleSteps = [true, canWrite, canReview, canExport];
+  function go(step: number) {
+    if (!accessibleSteps[step]) return;
+    setActiveStep(step);
+    setNotice("");
+    if (step > 0) setRestoredDraft(null);
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "start" });
+    });
+  }
+  function change(next: Draft) {
+    setDraft({ ...next, campaignId: next.campaignId || crypto.randomUUID() });
+    setRevision((value) => value + 1);
+  }
+  function upload(file: File) {
+    change({
+      ...(demo ? blankDraft() : draft),
+      conditions: restoredDraft?.conditions || [],
+      sheetName: restoredDraft?.sheetName || "",
+    });
+    setNotice(
+      restoredDraft
+        ? "Your saved message is ready. We’ll look for its worksheet in this file."
+        : "",
+    );
+    setDemo(false);
+    setActiveStep(0);
+    void source.upload(file, restoredDraft?.sheetName);
+  }
+  function sample() {
+    const csv =
+      "Name,Email,Project,Status\nMaya,maya@example.com,Website launch,Ready\nAlex,alex@example.com,Spring newsletter,Ready\nSam,sam@example.com,Customer check-in,Later\n";
+    change({
+      ...blankDraft(),
+      to: "{{Email}}",
+      subject: "A quick update on {{Project}}",
+      body: "Hi {{Name}},\n\nI wanted to share an update on {{Project}}. Let me know if you have any questions.\n\nThank you!",
+    });
+    setRestoredDraft(null);
+    setDemo(true);
+    setNotice(
+      "You’re trying sample data. Explore all four steps; sending setup is disabled until you add your own file.",
+    );
+    void source.upload(
+      new File([csv], "sample-contacts.csv", { type: "text/csv" }),
+    );
+  }
+  function select(name: string) {
+    change({
+      ...draft,
+      conditions:
+        restoredDraft?.sheetName === name ? restoredDraft.conditions : [],
+      sheetName: name,
+    });
+    source.select(name);
+    setNotice(
+      "Worksheet changed. Check the included contacts and personal details in your message.",
+    );
+  }
+  function reset() {
+    if (
+      (source.sheet || draft.body || draft.to) &&
+      !window.confirm(
+        "Start over? This clears your current file and message. A draft saved on this device will remain available.",
+      )
+    )
       return;
+    source.reset();
+    setDraft(blankDraft());
+    setRestoredDraft(null);
+    setDemo(false);
+    setActiveStep(0);
+    setRevision((value) => value + 1);
+    setNotice(
+      "Ready for a fresh start. Your saved draft has not been deleted.",
+    );
+    if (options.current) options.current.open = false;
+  }
+  function save() {
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ ...draft, sheetName: source.sheetName }),
+      );
+      setSavedRevision(revision);
+      setNotice(
+        "Draft saved on this device. Next time, choose “Resume saved draft” and add your spreadsheet again.",
+      );
+    } catch {
+      setNotice(
+        "We couldn’t save in this browser. Keep this tab open so you don’t lose your work.",
+      );
     }
-
-    setFileName(file.name);
-    setIsParsing(true);
-
-    // setTimeout allows the browser to paint the loading state before heavy parsing blocks the thread
-    setTimeout(() => {
-      const reader = new FileReader();
-      
-      reader.onload = (e) => {
-        try {
-          const data = e.target?.result;
-          const workbook = XLSX.read(data, { type: 'array' });
-          
-          workbookRef.current = workbook;
-          
-          if (workbook.SheetNames.length > 0) {
-            setSheets(workbook.SheetNames);
-            const firstSheet = workbook.SheetNames[0];
-            setSelectedSheet(firstSheet);
-            extractColumns(workbook, firstSheet);
-          } else {
-            setError('The workbook does not contain any sheets.');
-            setSheets([]);
-            setColumns([]);
-          }
-        } catch (err) {
-          console.error("Error parsing file:", err);
-          setError('Failed to parse the file. It might be corrupted.');
-          setSheets([]);
-          setColumns([]);
-        } finally {
-          setIsParsing(false);
-        }
-      };
-  
-      reader.onerror = () => {
-        setError('Failed to read the file.');
-        setSheets([]);
-        setColumns([]);
-        setIsParsing(false);
-      };
-  
-      reader.readAsArrayBuffer(file);
-    }, 50);
-  };
-
-  const handleSheetChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const sheetName = e.target.value;
-    setSelectedSheet(sheetName);
-    if (workbookRef.current) {
-      extractColumns(workbookRef.current, sheetName);
+  }
+  function restore() {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (!saved) {
+        setNotice(
+          "No saved draft yet. Add your file and use “Save draft” to keep your message for later.",
+        );
+        return;
+      }
+      const next = readDraft(saved);
+      if (
+        draft.body &&
+        !window.confirm(
+          "Replace your current message and filters with the saved draft?",
+        )
+      )
+        return;
+      if (source.sheet && source.sheetName === next.sheetName) {
+        engine.validateConditions(next.conditions, source.sheet.headers);
+        setRestoredDraft(null);
+      } else {
+        source.reset();
+        setRestoredDraft(next);
+      }
+      change(next);
+      setDemo(false);
+      setActiveStep(0);
+      setSavedRevision(revision + 1);
+      setNotice(
+        `Draft restored. ${source.sheet && source.sheetName === next.sheetName ? "Check your contacts, then continue." : `Add your spreadsheet again. We’ll select the “${next.sheetName}” worksheet for you.`}`,
+      );
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not restore the draft.",
+      );
     }
-  };
-
-  const resetForm = () => {
-    setColumns([]);
-    setSheets([]);
-    setSelectedSheet('');
-    setConditions({});
-    setEditingCondition(null);
-    setRowData([]);
-    setViewMode('json');
-    setIsDataExpanded(false);
-    setEmailTemplate('');
-    setEmailTo('');
-    setEmailSubject('');
-    setPreviews([]);
-    setShowScript(false);
-    setCopied(false);
-    setFileName('');
-    setError('');
-    workbookRef.current = null;
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    if (options.current) options.current.open = false;
+  }
+  function forget() {
+    if (
+      !window.confirm(
+        "Delete the draft saved on this device? Your current workspace will stay open.",
+      )
+    )
+      return;
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+      setSavedRevision(-1);
+      setNotice("Saved draft deleted. Your current workspace is unchanged.");
+    } catch {
+      setNotice("Browser storage is unavailable.");
     }
-  };
-
+    if (options.current) options.current.open = false;
+  }
+  const blockedReason =
+    activeStep === 0
+      ? source.busy
+        ? "Reading your file…"
+        : !source.sheet
+          ? "Add a spreadsheet or try the sample to continue."
+          : !source.sheet.rows.length
+            ? "This worksheet has headers but no contacts. Choose another worksheet."
+            : !result.rows.length
+              ? "No contacts match. Adjust or remove your filters to continue."
+              : ""
+      : activeStep === 1
+        ? !completeFields
+          ? "Choose an email column, add a subject, and write your message to continue."
+          : ""
+        : !canExport
+          ? "Resolve the issues above before setting up sending."
+          : "";
   return (
-    <main>
-      <div className="main-layout">
-        <div className="left-column">
-          <div className="glass-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
-          <div style={{ 
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            padding: '0.75rem', 
-            borderRadius: '12px',
-            boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <FileSpreadsheet color="white" size={32} strokeWidth={2.5} />
+    <>
+      <a className="skip-link" href="#workspace">
+        Skip to workspace
+      </a>
+      <header className="page-header">
+        <div className="header-inner">
+          <div className="brand">
+            <span className="brand-icon">
+              <Mail size={23} aria-hidden="true" />
+            </span>
+            <span>
+              AutoSheets <strong>Mailer</strong>
+            </span>
           </div>
+          <div className="header-actions">
+            <span className="privacy-badge">
+              <LockKeyhole size={14} aria-hidden="true" />
+              Files stay on your device
+            </span>
+            <details className="help-menu">
+              <summary>
+                <HelpCircle size={17} aria-hidden="true" />
+                How it works
+              </summary>
+              <div className="help-popover">
+                <h2>Your first email campaign</h2>
+                <p>1. Add a spreadsheet with names and email addresses.</p>
+                <p>
+                  2. Write one message and personalize it with your columns.
+                </p>
+                <p>
+                  3. Review the emails, then follow the Google Sheets setup
+                  guide.
+                </p>
+                <p className="muted small">
+                  You’ll need a Google account for sending. This website never
+                  sends emails or asks for your password.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </header>
+      <main id="workspace">
+        <div className="workspace-top">
           <div>
-            <h1 style={{ marginBottom: '0.25rem', fontSize: '1.75rem' }}>AutoSheets Mailer</h1>
-            <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-muted)' }}>Visual email automation builder for Excel & CSV</p>
+            <span className="eyebrow">YOUR EMAIL WORKSPACE</span>
+            <p className="workspace-subtitle">
+              A personal email for every person on your list.
+            </p>
           </div>
-        </div>
-
-        {!fileName ? (
-          <div 
-            className={`upload-area ${isDragging ? 'drag-active' : ''}`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            {isParsing ? (
+          <div className="draft-tools">
+            {source.sheet && !demo && (
               <>
-                <RefreshCw className="upload-icon animate-spin" />
-                <div>
-                  <p className="upload-text">Parsing spreadsheet...</p>
-                  <p className="upload-subtext">This might take a moment for large files</p>
-                </div>
-              </>
-            ) : (
-              <>
-                <UploadCloud className="upload-icon" />
-                <div>
-                  <p className="upload-text">Click to upload or drag and drop</p>
-                  <p className="upload-subtext">XLSX, XLS, or CSV (max. 10MB)</p>
-                </div>
-                <input 
-                  type="file" 
-                  accept=".xlsx, .xls, .csv" 
-                  onChange={handleFileUpload}
-                  ref={fileInputRef}
-                  title="Upload Excel File"
-                  disabled={isParsing}
-                />
+                <span className="save-state">
+                  {savedRevision === revision
+                    ? "Saved on this device"
+                    : savedRevision >= 0
+                      ? "Unsaved changes"
+                      : "Not saved yet"}
+                </span>
+                <button className="button secondary" onClick={save}>
+                  <Save size={15} aria-hidden="true" />
+                  Save draft
+                </button>
               </>
             )}
-          </div>
-        ) : (
-          <div className="results-container">
-            <div className="results-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <FileSpreadsheet style={{ color: 'var(--primary)' }} />
-                <div>
-                  <h2 className="results-title">{fileName}</h2>
-                  <span className="badge">{columns.length} Columns Found</span>
-                </div>
-              </div>
-              <button className="reset-btn" onClick={resetForm} title="Upload another file">
-                <RefreshCw size={16} />
-                <span>Reset</span>
-              </button>
-            </div>
-            
-            {sheets.length > 0 && (
-              <div className="sheet-selector-container">
-                <label htmlFor="sheet-select" className="sheet-selector-label">Select Sheet:</label>
-                <select 
-                  id="sheet-select" 
-                  className="sheet-select" 
-                  value={selectedSheet} 
-                  onChange={handleSheetChange}
-                >
-                  {sheets.map(sheet => (
-                    <option key={sheet} value={sheet}>{sheet}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            
-            <ul className="columns-list">
-              {columns.map((col, idx) => (
-                <li key={idx} className="column-item-container">
-                  <div className="column-item">
-                    <div 
-                      style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0, cursor: 'pointer' }}
-                      onClick={() => handleCopyBadge(col)}
-                      title="Tap to copy variable"
-                    >
-                      <div 
-                        className="drag-handle" 
-                        draggable 
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          e.dataTransfer.setData('text/plain', `{{${col}}}`);
-                        }}
-                        title="Drag to insert into email"
-                      >
-                        <GripVertical size={16} />
-                      </div>
-                      <LayoutList className="column-icon" />
-                      <span className="column-name">
-                        {col} {copiedBadge === col && <span style={{ color: '#10b981', fontSize: '0.75rem', marginLeft: '0.25rem', fontWeight: 600 }}>(Copied!)</span>}
-                      </span>
-                    </div>
-                    
-                    {!conditions[col] && editingCondition !== col && (
-                      <button className="icon-btn" onClick={() => handleAddCondition(col)} title="Add Condition">
-                        <Filter size={14} />
-                        <span style={{ fontSize: '0.8rem' }}>Filter</span>
-                      </button>
-                    )}
-
-                    {conditions[col] && editingCondition !== col && (
-                      <div className="condition-badge" onClick={() => handleAddCondition(col)} title="Edit Condition">
-                        <span className="condition-op">{operatorLabels[conditions[col].operator]}</span>
-                        <span className="condition-val">"{conditions[col].value}"</span>
-                      </div>
-                    )}
-                  </div>
-                  
-                  {editingCondition === col && (
-                    <div className="condition-editor">
-                      <select 
-                        className="condition-select"
-                        value={tempCondition.operator}
-                        onChange={(e) => setTempCondition({...tempCondition, operator: e.target.value})}
-                      >
-                        <option value="equals">Equals (=)</option>
-                        <option value="not_equals">Not Equals (!=)</option>
-                        <option value="greater_than">Greater Than (&gt;)</option>
-                        <option value="less_than">Less Than (&lt;)</option>
-                        <option value="contains">Contains</option>
-                      </select>
-                      <input 
-                        type="text" 
-                        className="condition-input"
-                        placeholder="Value..." 
-                        value={tempCondition.value}
-                        onChange={(e) => setTempCondition({...tempCondition, value: e.target.value})}
-                        autoFocus
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveCondition(col);
-                          if (e.key === 'Escape') setEditingCondition(null);
-                        }}
-                      />
-                      <button className="icon-btn success" onClick={() => handleSaveCondition(col)} title="Save">
-                        <Check size={16} />
-                      </button>
-                      <button className="icon-btn danger" onClick={() => handleRemoveCondition(col)} title="Remove">
-                        <Trash2 size={16} />
-                      </button>
-                      <button className="icon-btn secondary" onClick={() => setEditingCondition(null)} title="Cancel">
-                        <X size={16} />
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {error && (
-          <div className="error-message">
-            <AlertCircle size={18} />
-            <span>{error}</span>
-          </div>
-        )}
-      </div>
-
-      {fileName && rowData.length > 0 && (
-        <div className="glass-card table-card">
-          <div className="table-header-info">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <h2 className="results-title">Data Preview</h2>
-              <span className="badge">Showing {filteredData.length} of {rowData.length} rows</span>
-            </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div className="view-toggle">
-                <button 
-                  className={viewMode === 'table' ? 'active' : ''} 
-                  onClick={() => setViewMode('table')}
-                >
-                  <TableProperties size={14} /> Table
+            <details className="draft-menu" ref={options}>
+              <summary>
+                Draft options <ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <div className="draft-popover">
+                <button onClick={restore}>Resume saved draft</button>
+                <button onClick={reset}>Start over</button>
+                <button className="danger" onClick={forget}>
+                  Delete saved draft
                 </button>
-                <button 
-                  className={viewMode === 'json' ? 'active' : ''} 
-                  onClick={() => setViewMode('json')}
+                <p className="small muted">
+                  Drafts keep your message and filters on this device. You’ll
+                  add your spreadsheet again when you return.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+        <nav className="stepper" aria-label="Campaign steps">
+          <ol>
+            {steps.map((step, index) => (
+              <li key={step.name}>
+                <button
+                  disabled={!accessibleSteps[index]}
+                  aria-current={activeStep === index ? "step" : undefined}
+                  onClick={() => go(index)}
                 >
-                  <Code size={14} /> JSON
-                </button>
-              </div>
-              <button 
-                className="icon-btn" 
-                onClick={() => setIsDataExpanded(!isDataExpanded)}
-                title={isDataExpanded ? "Collapse" : "Expand"}
-              >
-                {isDataExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-              </button>
-            </div>
-          </div>
-          
-          {isDataExpanded && (
-            <>
-              {viewMode === 'table' ? (
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        {columns.map(col => (
-                          <th key={col}>{col}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredData.map((row, rIdx) => (
-                        <tr key={rIdx}>
-                          {columns.map(col => (
-                            <td key={col}>{row[col] !== undefined && row[col] !== null ? String(row[col]) : ''}</td>
-                          ))}
-                        </tr>
-                      ))}
-                      {filteredData.length === 0 && (
-                        <tr>
-                          <td colSpan={columns.length} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                            No rows match the current filters.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <pre className="json-view">
-                  {JSON.stringify(filteredData, null, 2)}
-                </pre>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      </div>
-
-      {fileName && rowData.length > 0 && (
-        <div className="right-column">
-          <div className="glass-card editor-card">
-          <div className="results-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <Mail style={{ color: 'var(--primary)' }} />
-              <div>
-                <h2 className="results-title">Email Template Builder</h2>
-                <span className="badge">Drag columns here</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="editor-container">
-            <div className="input-group">
-              <label>To:</label>
-              <input 
-                type="text" 
-                className="email-input" 
-                placeholder="e.g. {{Email}} or fixed@email.com"
-                value={emailTo}
-                onChange={(e) => setEmailTo(e.target.value)}
-              />
-            </div>
-            
-            <div className="input-group">
-              <label>Subject:</label>
-              <input 
-                type="text" 
-                className="email-input" 
-                placeholder="e.g. Important update for {{Name}}"
-                value={emailSubject}
-                onChange={(e) => setEmailSubject(e.target.value)}
-              />
-            </div>
-            
-            <div className="input-group">
-              <label>Attachment (Drive URL or ID):</label>
-              <input 
-                type="text" 
-                className="email-input" 
-                placeholder="e.g. https://drive... or 1BxiMVs... or {{Column}}"
-                value={emailAttachment}
-                onChange={(e) => setEmailAttachment(e.target.value)}
-              />
-            </div>
-
-            <textarea
-              className="email-textarea"
-              placeholder="Write your email template here...&#10;&#10;Drag columns or tap them to insert variables like {{Name}}."
-              value={emailTemplate}
-              onChange={(e) => setEmailTemplate(e.target.value)}
-            />
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-              <button className="run-btn" style={{ flex: '1 1 auto' }} onClick={handleRunPreview}>
-                <Play size={16} /> Preview 5 Random Rows
-              </button>
-              
-              <button className="run-btn" style={{ background: '#10b981', flex: '1 1 auto' }} onClick={() => setShowScript(!showScript)}>
-                <Code2 size={16} /> {showScript ? 'Hide Apps Script' : 'Generate Apps Script'}
-              </button>
-              
-              <button className="run-btn" style={{ background: '#8b5cf6' }} onClick={openSimModal}>
-                <Terminal size={16} /> Preview Apps Script
-              </button>
-            </div>
-          </div>
-
-          {showScript && (
-            <div className="script-container" style={{ marginTop: '1.5rem', background: '#1e1e1e', borderRadius: '8px', padding: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ fontSize: '1.1rem', color: '#fff' }}>Google Apps Script (code.gs)</h3>
-                <button 
-                  className="icon-btn" 
-                  onClick={() => {
-                    navigator.clipboard.writeText(generateAppsScript());
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }} 
-                  style={{ background: 'var(--primary)', color: 'white', padding: '0.4rem 0.75rem', opacity: 1 }}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied ? 'Copied!' : 'Copy Code'}</span>
-                </button>
-              </div>
-              <pre className="json-view" style={{ margin: 0, padding: 0 }}>
-                {generateAppsScript()}
-              </pre>
-            </div>
-          )}
-
-          {previews.length > 0 && (
-            <div className="previews-container">
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>Generated Previews</h3>
-              {previews.map((preview, i) => (
-                <div key={i} className="preview-item">
-                  <div className="preview-header">Preview {i + 1}</div>
-                  <div className="preview-meta">
-                    <div><strong>To:-</strong> {preview.to || <span style={{ color: 'var(--text-muted)' }}>(Empty)</span>}</div>
-                    <div><strong>Subject:-</strong> {preview.subject || <span style={{ color: 'var(--text-muted)' }}>(Empty)</span>}</div>
-                  </div>
-                  <div className="preview-divider"></div>
-                  <div style={{ marginBottom: '0.5rem' }}><strong>Body:-</strong></div>
-                  <div className="preview-content">{preview.body || <span style={{ color: 'var(--text-muted)' }}>(Empty body)</span>}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        </div>
-      )}
-      </div>
-
-      {isSimModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <Terminal style={{ color: '#8b5cf6' }} size={24} />
-                <h2 className="results-title" style={{ margin: 0 }}>Apps Script Simulator</h2>
-              </div>
-              <button className="icon-btn" onClick={() => setIsSimModalOpen(false)}>
-                <X size={24} />
-              </button>
-            </div>
-            
-            <div className="modal-body">
-              <div className="modal-left">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '1rem', margin: 0 }}>Edit code.gs</h3>
-                  <button className="run-btn" style={{ padding: '0.5rem 1rem', background: '#10b981' }} onClick={handleRunSim}>
-                    <Play size={14} /> Run Simulator
-                  </button>
-                </div>
-                <textarea 
-                  className="code-editor"
-                  value={simCode}
-                  onChange={e => setSimCode(e.target.value)}
-                  spellCheck="false"
-                />
-              </div>
-              
-              <div className="modal-right">
-                <h3 style={{ fontSize: '1rem', marginBottom: '1rem', marginTop: 0 }}>Simulator Output</h3>
-                
-                {simResult?.error && (
-                  <div className="error-message">
-                    <AlertCircle size={18} />
-                    <span><strong>Execution Error:</strong> {simResult.error}</span>
-                  </div>
-                )}
-                
-                {simResult?.emails && simResult.emails.map((preview, i) => (
-                  <div key={i} className="preview-item" style={{ marginBottom: '1rem' }}>
-                    <div className="preview-header">Simulated Email {i + 1}</div>
-                    <div className="preview-meta">
-                      <div><strong>To:-</strong> {preview.to}</div>
-                      <div><strong>Subject:-</strong> {preview.subject}</div>
-                    </div>
-                    <div className="preview-divider"></div>
-                    {preview.attachments && preview.attachments.length > 0 && (
-                      <div style={{ marginBottom: '0.5rem', fontSize: '0.9rem', color: '#10b981' }}>
-                        <strong>Attachments:-</strong> {preview.attachments.map((a: any) => a.name).join(', ')}
-                      </div>
-                    )}
-                    <div style={{ marginBottom: '0.5rem' }}><strong>Body:-</strong></div>
-                    {preview.htmlBody ? (
-                      <div className="preview-content" dangerouslySetInnerHTML={{ __html: preview.htmlBody }}></div>
+                  <span
+                    className={`step-number ${index < activeStep ? "completed" : ""}`}
+                  >
+                    {index < activeStep ? (
+                      <Check size={17} aria-hidden="true" />
                     ) : (
-                      <div className="preview-content">{preview.body}</div>
+                      index + 1
                     )}
-                  </div>
-                ))}
-                
-                {simResult?.logs && simResult.logs.length > 0 && (
-                  <div className="log-panel">
-                    <div style={{ color: '#fff', marginBottom: '0.5rem', fontWeight: 600 }}>Logger.log()</div>
-                    {simResult.logs.map((log, i) => (
-                      <div key={i}>&gt; {log}</div>
-                    ))}
-                  </div>
+                  </span>
+                  <span>
+                    <strong>{step.name}</strong>
+                    <small>
+                      {index === activeStep
+                        ? "You are here"
+                        : index < activeStep
+                          ? "Revisit this step"
+                          : "Coming up"}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="stage-heading">
+          <span className="eyebrow">STEP {activeStep + 1} OF 4</span>
+          <h1 ref={heading} tabIndex={-1}>
+            {steps[activeStep].title}
+          </h1>
+          <p>{steps[activeStep].description}</p>
+        </div>
+        {demo && (
+          <div className="demo-banner">
+            <span>
+              <strong>Practice mode</strong> · These are sample contacts.
+              Nothing can be sent.
+            </span>
+            <button className="text-button" onClick={() => go(0)}>
+              Add your own file
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="notice notice-dismissible" role="status">
+            <span>{notice}</span>
+            <button
+              className="text-button"
+              aria-label="Dismiss message"
+              onClick={() => setNotice("")}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        <div hidden={activeStep !== 0} className="stage-grid">
+          <div className="column">
+            <SourcePanel
+              fileName={source.fileName}
+              sheetName={source.sheetName}
+              sheetNames={source.sheetNames}
+              busy={source.busy}
+              error={source.error}
+              rowCount={source.sheet?.rows.length}
+              onUpload={upload}
+              onSelect={select}
+              onCancel={source.reset}
+              onDemo={sample}
+            />
+            {source.sheet && (
+              <>
+                <div className="audience-summary">
+                  <span className="check-circle filled">
+                    <Check size={13} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>
+                      {result.rows.length.toLocaleString()} of{" "}
+                      {source.sheet.rows.length.toLocaleString()} contacts
+                      included
+                    </strong>
+                    <small>
+                      {draft.conditions.length
+                        ? "Your filters are applied below."
+                        : "Everyone is included. Filtering is optional."}
+                    </small>
+                  </span>
+                </div>
+                <FilterPanel
+                  sheet={source.sheet}
+                  conditions={draft.conditions}
+                  onChange={(conditions) => change({ ...draft, conditions })}
+                />
+                {result.error.startsWith("Filter") && (
+                  <p className="notice error" role="alert">
+                    {result.error}
+                  </p>
                 )}
-                
-                {!simResult && (
-                  <div style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: '2rem' }}>
-                    Click "Run Simulator" to execute the Apps Script code on the left using 5 random rows from your filtered data.
-                  </div>
-                )}
-              </div>
+                <DataPreview
+                  key={`${source.fileName}:${source.sheetName}`}
+                  headers={source.sheet.headers}
+                  rows={result.rows}
+                />
+              </>
+            )}
+          </div>
+          <aside className="getting-ready">
+            <span className="aside-icon">
+              <FileSpreadsheet size={23} aria-hidden="true" />
+            </span>
+            <h2>A simple spreadsheet is all you need</h2>
+            <p>
+              Use the first row for column names. Add one person per row below
+              it.
+            </p>
+            <div className="example-table">
+              <table>
+                <caption className="sr-only">
+                  Example contact spreadsheet
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Project</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Maya</td>
+                    <td>maya@example.com</td>
+                    <td>Website</td>
+                  </tr>
+                  <tr>
+                    <td>Alex</td>
+                    <td>alex@example.com</td>
+                    <td>Newsletter</td>
+                  </tr>
+                  <tr>
+                    <td>Sam</td>
+                    <td>sam@example.com</td>
+                    <td>Check-in</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
+            <a className="download-link" href="/sample-contacts.csv" download>
+              Download an example spreadsheet{" "}
+              <ArrowRight size={15} aria-hidden="true" />
+            </a>
+            <div className="gentle-tip">
+              <strong>New to this? You’re in the right place.</strong>
+              <p>
+                You don’t need to know any code. We’ll explain the final Google
+                setup when you get there.
+              </p>
+            </div>
+            <details className="plain-details">
+              <summary>File requirements</summary>
+              <p className="small muted">
+                Use unique, nonempty column names. Maximum 10 MB, 50,000 data
+                rows, 200 columns, and 1 million cells per worksheet.
+              </p>
+            </details>
+          </aside>
+        </div>
+        {source.sheet && (
+          <>
+            <div hidden={activeStep !== 1} className="stage-grid writing-grid">
+              <Composer
+                draft={draft}
+                headers={source.sheet.headers}
+                onChange={change}
+              />
+              <LivePreview
+                plan={result.plan}
+                draft={draft}
+                error={result.error}
+                pending={pending}
+              />
+            </div>
+            <div hidden={activeStep !== 2} className="review-stage">
+              <ReviewPanel
+                plan={result.plan}
+                error={result.error}
+                pending={pending}
+              />
+              <aside className="review-checklist">
+                <h2>Before you continue</h2>
+                <ul className="checklist">
+                  <li>
+                    <Check size={17} aria-hidden="true" />
+                    The right people are included.
+                  </li>
+                  <li>
+                    <Check size={17} aria-hidden="true" />
+                    Names and other personal details look correct.
+                  </li>
+                  <li>
+                    <Check size={17} aria-hidden="true" />
+                    The subject and message are ready to send.
+                  </li>
+                </ul>
+                <button className="button secondary" onClick={() => go(1)}>
+                  Edit my email
+                </button>
+                <p className="small muted">
+                  Need different recipients? Go back to Add contacts to change
+                  your filters.
+                </p>
+              </aside>
+            </div>
+            <div hidden={activeStep !== 3}>
+              <ExportPanel
+                revision={revision}
+                draft={draft}
+                sheet={source.sheet}
+                sheetName={source.sheetName}
+                plan={result.plan}
+                pending={pending}
+                onChange={change}
+                demo={demo}
+                onUseOwnFile={() => go(0)}
+              />
+            </div>
+          </>
+        )}
+        <div className="journey-actions">
+          <div>
+            {activeStep > 0 ? (
+              <button
+                className="button secondary"
+                onClick={() => go(activeStep - 1)}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                Back
+              </button>
+            ) : (
+              <span className="small muted">
+                <LockKeyhole size={14} aria-hidden="true" />
+                No emails are sent during these steps.
+              </span>
+            )}
+          </div>
+          <div className="next-action">
+            {activeStep < 3 && (
+              <>
+                <p id="next-help" className="small muted" role="status">
+                  {pending
+                    ? "Updating your emails…"
+                    : blockedReason ||
+                      (activeStep === 0
+                        ? "Next: choose an email column and write your message."
+                        : activeStep === 1
+                          ? "Next: inspect your personalized emails."
+                          : "Next: follow the Google Sheets setup guide.")}
+                </p>
+                <button
+                  className="button primary"
+                  disabled={!accessibleSteps[activeStep + 1]}
+                  aria-describedby="next-help"
+                  onClick={() => go(activeStep + 1)}
+                >
+                  {
+                    [
+                      "Continue to writing",
+                      "Review my emails",
+                      "Continue to sending setup",
+                    ][activeStep]
+                  }
+                  <ArrowRight size={17} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            {activeStep === 3 && (
+              <p className="small muted">
+                Your message stays here if you go back. Edits require a new
+                review.
+              </p>
+            )}
           </div>
         </div>
-      )}
-    </main>
+        <footer>
+          <LockKeyhole size={13} aria-hidden="true" />
+          Your contacts stay in your browser. Sending happens in your own Google
+          account.
+        </footer>
+      </main>
+    </>
   );
 }

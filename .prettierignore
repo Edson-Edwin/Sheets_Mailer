@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+public/spreadsheet-worker.js
+package-lock.json
+test-results
+playwright-report
+
+AGENTS.md
+CLAUDE.md
