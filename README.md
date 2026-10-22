@@ -9,7 +9,15 @@ Import an Excel or CSV file, choose your contacts, write one message, and previe
 
 **The website is entirely frontend-only.** No database, app backend, API keys, paid email service, or environment variables are required. Your spreadsheet is processed in your browser. Sending happens separately in Google Apps Script.
 
-[Try the live app](https://sheets-mailer.vercel.app) · [Read the user guide](docs/USER_GUIDE.md) · [Get help](docs/TROUBLESHOOTING.md)
+## Use the app now
+
+**Open [sheets-mailer.vercel.app](https://sheets-mailer.vercel.app)** — no installation or hosting setup needed.
+
+1. Select **Try sample data** to explore the guided workflow, or upload your own Excel or CSV file.
+2. Write your message and preview the personalized emails.
+3. For real contacts, follow **Set up sending** to paste the generated code into **Extensions → Apps Script** inside your Google Sheet. No spreadsheet link is required.
+
+Sample mode is for practice and cannot send or export emails. For a full walkthrough, [read the user guide](docs/USER_GUIDE.md), or [get help](docs/TROUBLESHOOTING.md).
 
 ## Choose how to start
 

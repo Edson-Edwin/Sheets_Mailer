@@ -9,7 +9,6 @@ import {
   FileSpreadsheet,
   HelpCircle,
   LockKeyhole,
-  Mail,
   Save,
 } from "lucide-react";
 import { SourcePanel, FilterPanel } from "@/components/source-panel";
@@ -275,7 +274,7 @@ export default function Home() {
         <div className="header-inner">
           <div className="brand">
             <span className="brand-icon">
-              <Mail size={23} aria-hidden="true" />
+              <FileSpreadsheet size={23} aria-hidden="true" />
             </span>
             <span>
               AutoSheets <strong>Mailer</strong>
