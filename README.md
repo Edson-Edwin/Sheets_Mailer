@@ -36,8 +36,10 @@ npm run test:e2e
 ## Deploy on Vercel
 
 1. Import this Git repository into Vercel.
-2. Use the Next.js preset, install command `npm ci`, build command `npm run build`, and output directory `out` (also specified in `vercel.json`).
+2. Use the **Other** framework preset, install command `npm ci`, build command `npm run build`, and output directory `out`. The checked-in `vercel.json` sets `framework: null` to select static hosting and overrides the framework preset for this deployment.
 3. Deploy. No environment variables or backend services are needed.
+
+Next.js still builds the frontend with `output: 'export'`. Vercel serves the resulting files directly, without its Next.js server adapter. Do not combine the Next.js framework preset with `outputDirectory: 'out'`: the adapter expects build manifests in `.next`, and this combination fails with `NEXT_NO_ROUTES_MANIFEST`.
 
 The build must be allowed to download dependencies, including the official SheetJS tarball. The deployed site makes no external API requests. Vercel response headers restrict connections, framing, forms, and browser permissions. Inline scripts are permitted for Next.js static hydration; dynamic code evaluation is not permitted. Email content is never inserted as HTML.
 
